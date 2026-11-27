@@ -82,7 +82,6 @@ if (elPerfil) {
         <div><span class="selo ${a.status}">${SELO[a.status]}</span><h1>${esc(a.nome)}</h1><p class="meta">${esc(meta)}</p></div>
         ${paragrafos ? `<div class="historia"><h2>A história de ${esc(a.nome)}</h2>${paragrafos}</div>` : ''}
         <div class="apadrinhar">
-          <p>Apadrinhe ${esc(a.nome)} e faça parte do cuidado de todos os moradores</p>
           ${a.valor_mensal ? `<div class="valor">${reais(a.valor_mensal)} <span>por mês</span></div>` : ''}
           <button type="button" class="btn btn-vermelho" id="quero">Quero ser padrinho de ${esc(a.nome)}</button>
           <p style="font-size:14px">Você recebe um certificado de apadrinhamento e pode agendar visitas para conhecer e acompanhar ${esc(a.nome)}.</p>
