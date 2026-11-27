@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel — Santuário Animal Sente</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/painel.css">
+</head>
+<body>
+<header class="topo"><div class="wrap">
+<a href="/"><img src="/img/logo-branco.png" alt="Animal Sente"></a>
+<nav class="abas">
+<button type="button" data-aba="animais" class="ativo">Animais</button>
+<button type="button" data-aba="kits">Kits ração</button>
+<button type="button" data-aba="pedidos">Pedidos</button>
+<form method="post" action="/painel/sair"><button type="submit">Sair</button></form>
+</nav>
+</div></header>
+<main class="wrap painel">
+<section data-secao="animais">
+<div class="barra"><h1>Animais</h1><button class="btn btn-vermelho" type="button" id="novo-animal">+ Novo animal</button></div>
+<div id="lista-animais" class="lista"></div>
+</section>
+<section data-secao="kits" hidden>
+<div class="barra"><h1>Kits ração</h1><button class="btn btn-vermelho" type="button" id="novo-kit">+ Novo kit</button></div>
+<div id="lista-kits" class="lista"></div>
+</section>
+<section data-secao="pedidos" hidden>
+<div class="barra"><h1>Pedidos</h1>
+<select id="filtro-pedidos"><option value="">Todos</option><option value="aguardando">Aguardando Pix</option><option value="confirmado">Confirmados</option><option value="cancelado">Cancelados</option></select></div>
+<div id="lista-pedidos"></div>
+</section>
+</main>
+
+<dialog id="dlg-animal">
+<form method="dialog" id="form-animal" class="form">
+<h2 id="titulo-animal">Novo animal</h2>
+<div class="duas">
+<label>Nome*<input name="nome" required maxlength="120"></label>
+<label>Espécie<input name="especie" maxlength="80" placeholder="Ex.: Vaca"></label>
+<label>Idade<input name="idade" maxlength="60" placeholder="Ex.: 4 anos"></label>
+<label>Ano de chegada<input name="ano_chegada" type="number" min="1990" max="2100"></label>
+<label>Valor mensal (R$)<input name="valor_mensal" type="number" step="0.01" min="0"></label>
+<label>Status<select name="status"><option value="esperando">Esperando padrinho</option><option value="apadrinhado">Já tem padrinho</option><option value="oculto">Oculto do site</option></select></label>
+</div>
+<label>Resumo para o card<textarea name="resumo" rows="2" maxlength="400"></textarea></label>
+<label>História completa<textarea name="historia" rows="7" maxlength="10000" placeholder="Separe os parágrafos com uma linha em branco"></textarea></label>
+<div id="fotos-animal" class="fotos" hidden>
+<h3>Fotos <small>(clique na estrela para escolher a principal)</small></h3>
+<div id="grade-fotos" class="grade-fotos"></div>
+<label class="btn btn-verde enviar">Enviar fotos<input type="file" id="input-fotos" accept="image/jpeg,image/png,image/webp" multiple hidden></label>
+</div>
+<p class="erro" id="erro-animal" hidden></p>
+<div class="acoes">
+<button type="button" class="btn perigo" id="excluir-animal" hidden>Excluir</button>
+<span></span>
+<button type="button" class="btn btn-contorno-escuro" value="cancelar" id="cancelar-animal">Fechar</button>
+<button type="submit" class="btn btn-vermelho" value="salvar">Salvar</button>
+</div>
+</form>
+</dialog>
+
+<dialog id="dlg-kit">
+<form method="dialog" id="form-kit" class="form">
+<h2 id="titulo-kit">Novo kit</h2>
+<label>Nome*<input name="nome" required maxlength="120"></label>
+<label>Descrição curta<textarea name="descricao" rows="3" maxlength="600"></textarea></label>
+<div class="duas">
+<label>Valor (R$)<input name="valor" type="number" step="0.01" min="0"></label>
+<label>Status<select name="visivel"><option value="true">Visível no site</option><option value="false">Oculto</option></select></label>
+</div>
+<div id="foto-kit" class="fotos" hidden>
+<h3>Foto</h3>
+<div id="previa-kit" class="grade-fotos"></div>
+<label class="btn btn-verde enviar">Enviar foto<input type="file" id="input-foto-kit" accept="image/jpeg,image/png,image/webp" hidden></label>
+</div>
+<p class="erro" id="erro-kit" hidden></p>
+<div class="acoes">
+<button type="button" class="btn perigo" id="excluir-kit" hidden>Excluir</button>
+<span></span>
+<button type="button" class="btn btn-contorno-escuro" id="cancelar-kit">Fechar</button>
+<button type="submit" class="btn btn-vermelho">Salvar</button>
+</div>
+</form>
+</dialog>
+<script src="/painel/painel.js"></script>
+</body>
+</html>

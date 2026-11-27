@@ -12,3 +12,10 @@ Site e painel interno do Santuário Animal Sente (Node/Express + Postgres, hospe
 npm install
 npm run dev
 ```
+
+## Painel interno
+Acesse `/painel`. Login único, definido nas variáveis do Railway:
+- `PAINEL_USUARIO` e `PAINEL_SENHA` — login do painel
+- `PIX_CHAVE` (e opcional `PIX_NOME`) — chave Pix mostrada depois do formulário
+
+No painel: cadastro de animais (com fotos), kits ração e a lista de pedidos (apadrinhamentos e kits) com status aguardando Pix / confirmado / cancelado.

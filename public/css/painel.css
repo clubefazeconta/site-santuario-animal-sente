@@ -1,0 +1,57 @@
+.tela-login{background:var(--verde);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.caixa-login{background:#fff;border-radius:24px;padding:32px;width:100%;max-width:380px;display:flex;flex-direction:column;gap:16px}
+.logo-login{height:72px;width:auto;align-self:center;background:var(--verde);border-radius:16px;padding:10px 14px}
+.caixa-login h1{margin:0;text-align:center;color:var(--verde);font-size:24px}
+label{display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:14px}
+input,select,textarea{font:inherit;font-weight:400;font-size:16px;padding:11px 12px;border:2px solid #D8CDBA;border-radius:12px;background:#fff;color:var(--marrom)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--verde)}
+.erro{margin:0;color:var(--vermelho);font-weight:700}
+.abas{align-items:center}
+.abas button{font:inherit;font-weight:700;background:none;border:0;color:var(--creme);padding:12px 4px;cursor:pointer}
+.abas button.ativo{color:var(--amarelo)}
+.abas form{margin:0}
+.painel{padding-top:32px;padding-bottom:64px}
+.barra{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:20px}
+.barra h1{margin:0;color:var(--verde)}
+.barra select{min-width:200px}
+.lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+.item{font:inherit;text-align:left;display:flex;align-items:center;gap:14px;background:#fff;border:0;border-radius:18px;padding:12px;cursor:pointer;color:var(--marrom)}
+.item:hover{box-shadow:0 4px 16px rgba(59,42,30,.1)}
+.miniatura{width:64px;height:64px;border-radius:12px;background:#DCE6D6 center/cover;flex-shrink:0}
+.item-info{display:flex;flex-direction:column;gap:2px;flex-grow:1;min-width:0}
+.item-info span{color:var(--marrom-txt);font-size:14px}
+.tag{font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;white-space:nowrap}
+.tag-esperando{background:#FBEFD0;color:#7A4E0C}
+.tag-apadrinhado{background:var(--verde-claro);color:var(--verde)}
+.tag-oculto{background:#EEE6D8;color:var(--marrom-txt)}
+.vazio{color:var(--marrom-txt)}
+dialog{border:0;border-radius:24px;padding:0;width:min(720px,calc(100vw - 24px));max-height:calc(100vh - 24px)}
+dialog::backdrop{background:rgba(30,40,30,.5)}
+.form{padding:28px;display:flex;flex-direction:column;gap:14px}
+.form h2{margin:0;color:var(--verde)}
+.form h3{margin:0 0 8px;font-size:16px}
+.form h3 small{font-weight:400;color:var(--marrom-txt)}
+.duas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media (max-width:560px){.duas{grid-template-columns:1fr}}
+.grade-fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin-bottom:10px}
+.foto-item{position:relative;height:110px;border-radius:12px;background:#DCE6D6 center/cover;border:3px solid transparent}
+.foto-item.principal{border-color:var(--amarelo)}
+.foto-item button{position:absolute;top:6px;width:32px;height:32px;border-radius:16px;border:0;background:rgba(255,255,255,.92);cursor:pointer;font-size:15px}
+.foto-item button[data-acao=principal]{left:6px;color:#B8860B}
+.foto-item button[data-acao=remover]{right:6px;color:var(--vermelho)}
+.enviar{align-self:flex-start;cursor:pointer}
+.acoes{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.acoes span{flex-grow:1}
+.btn{font:inherit;font-weight:700;cursor:pointer}
+.perigo{background:none;color:var(--vermelho);border-color:var(--vermelho)}
+.btn-contorno-escuro{background:none;border-color:#C9BCA6;color:var(--marrom)}
+.tabela{overflow-x:auto;background:#fff;border-radius:18px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:12px 14px;border-bottom:1px solid #EEE6D8;vertical-align:top}
+th{font-size:13px;color:var(--marrom-txt)}
+td select{padding:6px 8px;font-size:14px}
+/* formulário público */
+.modal-form{padding:28px;display:flex;flex-direction:column;gap:14px}
+.modal-form h2{margin:0;color:var(--verde)}
+.pix{background:var(--creme);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:8px}
+.pix code{font-size:17px;font-weight:700;word-break:break-all;color:var(--marrom)}
