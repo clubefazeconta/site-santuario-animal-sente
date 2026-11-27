@@ -102,3 +102,6 @@ img{max-width:100%}
 .faixa-verde{background:var(--verde);color:var(--creme);border-radius:28px;padding:40px;display:flex;flex-wrap:wrap;gap:24px;align-items:center;justify-content:space-between}
 .faixa-verde h2{margin:0 0 8px;font-weight:800;font-size:28px}
 .faixa-verde p{margin:0;color:#D9E4D4}
+
+/* mensagem de lista vazia ocupa a linha toda, centralizada */
+.animais>.vazio,.grade3>.vazio{grid-column:1/-1;text-align:center;font-size:17px;padding:24px 0}
