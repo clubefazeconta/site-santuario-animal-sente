@@ -85,7 +85,7 @@ if (elPerfil) {
           <p>Apadrinhe ${esc(a.nome)} e faça parte do cuidado de todos os moradores</p>
           ${a.valor_mensal ? `<div class="valor">${reais(a.valor_mensal)} <span>por mês</span></div>` : ''}
           <button type="button" class="btn btn-vermelho" id="quero">Quero ser padrinho de ${esc(a.nome)}</button>
-          <p style="font-size:14px">Você recebe um certificado com você e ${esc(a.nome)} e pode visitá-lo avisando com antecedência.</p>
+          <p style="font-size:14px">Você recebe um certificado com você e ${esc(a.nome)} e pode agendar uma visita para conhecer ${esc(a.nome)} pessoalmente.</p>
         </div>
       </div>`;
     elPerfil.querySelectorAll('.mini button').forEach((b) => (b.onclick = () => ($('#foto-principal').style.backgroundImage = `url('${b.dataset.u}')`)));
