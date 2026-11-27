@@ -54,7 +54,9 @@ if (elAnimais) {
         <a class="animal" href="/animal.html?id=${a.id}">
           <div class="foto" ${foto(a.foto_principal, 'Foto de ' + a.nome)}>${a.foto_principal ? '' : 'Foto em breve'}<span class="selo ${a.status}">${SELO[a.status]}</span></div>
           <div class="info"><div><h2>${esc(a.nome)}</h2><span class="meta">${esc([a.especie, a.idade].filter(Boolean).join(' · '))}</span></div>
-          <p>${esc(a.resumo || '')}</p><span class="mais">Conhecer a história →</span></div>
+          <p>${esc(a.resumo || '')}</p>
+          <div class="rodape-card">${a.valor_mensal ? `<span class="minimo">A partir de ${reais(a.valor_mensal)}/mês</span>` : '<span></span>'}
+          <span class="coracao"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.5-9.5-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.5 6c-2.5 4.5-9.5 9-9.5 9z"/></svg><span class="rotulo">Conhecer</span></span></div></div>
         </a>`).join('') : '<p class="vazio">Em breve você vai conhecer os moradores por aqui.</p>';
       $('#filtros').innerHTML = lista.length ? filtros.map(([v, t]) => `<button type="button" data-f="${esc(v)}" class="${v === ativo ? 'ativo' : ''}">${esc(t)}</button>`).join('') : '';
       document.querySelectorAll('#filtros button').forEach((b) => (b.onclick = () => { ativo = b.dataset.f; desenhar(); }));
