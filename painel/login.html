@@ -2,20 +2,25 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Painel — Santuário Animal Sente</title>
+<title>Painel interno — Santuário Animal Sente</title>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/site.css">
 <link rel="stylesheet" href="/css/painel.css">
 </head>
 <body class="tela-login">
+<div class="login-foto" role="img" aria-label="Voluntária fazendo carinho em uma vaca no santuário">
+<img src="/img/logo-branco.png" alt="Animal Sente — Santuário Animal">
+</div>
+<div class="login-lado">
 <form class="caixa-login" method="post" action="/painel/login">
-<img src="/img/logo-branco.png" alt="Animal Sente" class="logo-login">
 <h1>Painel interno</h1>
+<p class="login-sub">Entre para cadastrar animais, kits e acompanhar os pedidos.</p>
 <p id="erro" class="erro" hidden></p>
 <label>Usuário<input name="usuario" autocomplete="username" required></label>
 <label>Senha<input name="senha" type="password" autocomplete="current-password" required></label>
 <button class="btn btn-vermelho" type="submit">Entrar</button>
 </form>
+</div>
 <script>
 const e = new URLSearchParams(location.search).get('erro');
 if (e) { const p = document.getElementById('erro'); p.hidden = false;
