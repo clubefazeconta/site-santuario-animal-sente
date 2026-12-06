@@ -7,36 +7,86 @@ const getJSON = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(r.statu
 const foto = (url, rotulo) => (url ? `style="background:#DCE6D6 url('${esc(url)}') center/cover"` : '') + ` aria-label="${esc(rotulo)}"`;
 
 // ---------- Formulário (apadrinhar ou kit) ----------
-function abrirFormulario({ titulo, subtitulo, campo, id }) {
+let configSite = null;
+const carregarConfig = () => configSite || (configSite = getJSON('/api/config').catch(() => ({})));
+
+function dialogo() {
   let dlg = $('#dlg-participar');
   if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'dlg-participar'; document.body.appendChild(dlg); }
+  dlg.onclose = () => { clearInterval(dlg._timer); };
+  return dlg;
+}
+function telaPixManual(dlg, nome, res) {
+  dlg.innerHTML = `<div class="modal-form">
+    <h2>Obrigado, ${esc(nome)}!</h2>
+    <p style="margin:0;line-height:1.55">Para concluir, faça o Pix${res.valor ? ` de <strong>${reais(res.valor)}</strong>` : ''} para a chave abaixo. Assim que confirmarmos, entramos em contato.</p>
+    <div class="pix"><span>Chave Pix${res.pixNome ? ` · ${esc(res.pixNome)}` : ''}</span><code>${esc(res.pixChave || '[CHAVE PIX]')}</code>
+    ${res.pixChave ? '<button type="button" class="btn btn-verde" id="copiar-pix" style="align-self:flex-start">Copiar chave</button>' : ''}</div>
+    <div class="acoes"><span></span><button type="button" class="btn btn-contorno-escuro" id="fechar-ok">Fechar</button></div></div>`;
+  const c = $('#copiar-pix', dlg);
+  if (c) c.onclick = () => navigator.clipboard.writeText(res.pixChave).then(() => (c.textContent = 'Copiada!'));
+  $('#fechar-ok', dlg).onclick = () => dlg.close();
+}
+function telaPixAuto(dlg, nome, res) {
+  dlg.innerHTML = `<div class="modal-form">
+    <h2>Quase lá, ${esc(nome)}!</h2>
+    <p style="margin:0;line-height:1.55">Pague <strong>${reais(res.valor)}</strong> com o Pix abaixo. A confirmação é automática.</p>
+    ${res.qrBase64 ? `<img src="data:image/png;base64,${res.qrBase64}" alt="QR Code do Pix" style="width:220px;height:220px;align-self:center">` : ''}
+    <div class="pix"><span>Pix copia e cola</span><code style="font-size:13px;font-weight:600">${esc(res.copiaECola || '')}</code>
+    <button type="button" class="btn btn-verde" id="copiar-pix" style="align-self:flex-start">Copiar código</button></div>
+    <p id="status-pix" style="margin:0;font-weight:700;color:var(--marrom-txt)">Aguardando pagamento…</p>
+    <div class="acoes"><span></span><button type="button" class="btn btn-contorno-escuro" id="fechar-ok">Fechar</button></div></div>`;
+  const c = $('#copiar-pix', dlg);
+  c.onclick = () => navigator.clipboard.writeText(res.copiaECola).then(() => (c.textContent = 'Copiado!'));
+  $('#fechar-ok', dlg).onclick = () => dlg.close();
+  clearInterval(dlg._timer);
+  dlg._timer = setInterval(async () => {
+    const st = await getJSON(`/api/pedidos/${res.codigo}/status`).catch(() => null);
+    if (!st || st.status === 'aguardando') return;
+    clearInterval(dlg._timer);
+    const el = $('#status-pix', dlg);
+    if (st.status === 'confirmado') { el.textContent = 'Pagamento confirmado! Obrigado por participar 💚'; el.style.color = 'var(--verde)'; }
+    else { el.textContent = 'Este Pix expirou ou foi cancelado. Feche e gere um novo.'; el.style.color = 'var(--vermelho)'; }
+  }, 5000);
+}
+
+async function abrirFormulario({ titulo, subtitulo, campo, id, minimo, temValor }) {
+  const cfg = await carregarConfig();
+  const dlg = dialogo();
+  const apadrinhar = campo === 'animal_id';
+  const pixAuto = !apadrinhar && cfg.mercadoPago && temValor;
   dlg.innerHTML = `<form class="modal-form" id="form-participar">
-    <h2>${esc(titulo)}</h2><p style="margin:0;color:var(--marrom-txt)">${esc(subtitulo)}</p>
+    <h2>${esc(titulo)}</h2>${subtitulo ? `<p style="margin:0;color:var(--marrom-txt)">${esc(subtitulo)}</p>` : ''}
     <label>Seu nome*<input name="nome" required maxlength="200" autocomplete="name"></label>
-    <label>E-mail<input name="email" type="email" maxlength="200" autocomplete="email"></label>
+    <label>E-mail${apadrinhar ? '*' : ''}<input name="email" type="email" maxlength="200" autocomplete="email" ${apadrinhar ? 'required' : ''}></label>
     <label>WhatsApp<input name="whatsapp" type="tel" maxlength="40" autocomplete="tel" placeholder="(11) 90000-0000"></label>
+    ${apadrinhar ? `<label>Valor mensal (R$)*<input name="valor" type="number" step="0.01" ${minimo ? `min="${minimo}" value="${Number(minimo).toFixed(2)}"` : 'min="1"'} required></label>
+      <p style="margin:0;font-size:14px;color:var(--marrom-txt);line-height:1.5">${minimo ? `Mínimo de ${reais(minimo)}. ` : ''}A cobrança é mensal e automática pelo Mercado Pago, e você pode cancelar quando quiser.</p>` : ''}
+    ${pixAuto ? `<fieldset style="border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:8px"><legend style="font-weight:700;font-size:14px;margin-bottom:6px">Como prefere pagar?</legend>
+      <label style="flex-direction:row;align-items:center;gap:8px;font-weight:600"><input type="radio" name="forma" value="pix_auto" checked> Pix com confirmação automática</label>
+      <label style="flex-direction:row;align-items:center;gap:8px;font-weight:600"><input type="radio" name="forma" value="pix_manual"> Pix direto para a chave do santuário</label></fieldset>` : ''}
     <p class="erro" id="erro-participar" hidden></p>
-    <div class="acoes"><span></span><button type="button" class="btn btn-contorno-escuro" id="fechar-participar">Fechar</button><button type="submit" class="btn btn-vermelho">Continuar</button></div>
+    <div class="acoes"><span></span><button type="button" class="btn btn-contorno-escuro" id="fechar-participar">Fechar</button>
+    <button type="submit" class="btn btn-vermelho">${apadrinhar ? 'Continuar no Mercado Pago' : 'Continuar'}</button></div>
   </form>`;
   $('#fechar-participar', dlg).onclick = () => dlg.close();
   $('#form-participar', dlg).onsubmit = async (ev) => {
     ev.preventDefault();
     const d = Object.fromEntries(new FormData(ev.target).entries());
     const erro = $('#erro-participar', dlg);
-    if (!d.email && !d.whatsapp) { erro.textContent = 'Deixe um e-mail ou WhatsApp para a gente falar com você.'; erro.hidden = false; return; }
+    const mostra = (m) => { erro.textContent = m; erro.hidden = false; };
+    if (!d.email && !d.whatsapp) return mostra('Deixe um e-mail ou WhatsApp para a gente falar com você.');
+    if (d.forma === 'pix_auto' && !d.email) return mostra('Para gerar o Pix precisamos do seu e-mail.');
     d[campo] = id;
+    const botao = ev.target.querySelector('button[type=submit]');
+    botao.disabled = true; botao.textContent = 'Enviando…';
     const r = await fetch('/api/pedidos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) });
     const res = await r.json().catch(() => ({}));
-    if (!r.ok) { erro.textContent = res.erro || 'Não foi possível enviar. Tente de novo.'; erro.hidden = false; return; }
-    dlg.innerHTML = `<div class="modal-form">
-      <h2>Obrigado, ${esc(d.nome.split(' ')[0])}!</h2>
-      <p style="margin:0;line-height:1.55">Para concluir, faça o Pix${res.valor ? ` de <strong>${reais(res.valor)}</strong>` : ''} para a chave abaixo. Assim que confirmarmos, entramos em contato.</p>
-      <div class="pix"><span>Chave Pix${res.pixNome ? ` · ${esc(res.pixNome)}` : ''}</span><code>${esc(res.pixChave || '[CHAVE PIX]')}</code>
-      ${res.pixChave ? '<button type="button" class="btn btn-verde" id="copiar-pix" style="align-self:flex-start">Copiar chave</button>' : ''}</div>
-      <div class="acoes"><span></span><button type="button" class="btn btn-contorno-escuro" id="fechar-ok">Fechar</button></div></div>`;
-    const c = $('#copiar-pix', dlg);
-    if (c) c.onclick = () => navigator.clipboard.writeText(res.pixChave).then(() => (c.textContent = 'Copiada!'));
-    $('#fechar-ok', dlg).onclick = () => dlg.close();
+    if (!r.ok) { botao.disabled = false; botao.textContent = apadrinhar ? 'Continuar no Mercado Pago' : 'Continuar'; return mostra(res.erro || 'Não foi possível enviar. Tente de novo.'); }
+    const primeiro = d.nome.split(' ')[0];
+    if (res.tipo === 'assinatura' && res.link) { location.href = res.link; return; }
+    if (res.tipo === 'pix_auto') return telaPixAuto(dlg, primeiro, res);
+    telaPixManual(dlg, primeiro, res);
   };
   dlg.showModal();
 }
@@ -90,7 +140,7 @@ if (elPerfil) {
         </div>
       </div>`;
     elPerfil.querySelectorAll('.mini button').forEach((b) => (b.onclick = () => ($('#foto-principal').style.backgroundImage = `url('${b.dataset.u}')`)));
-    $('#quero').onclick = () => abrirFormulario({ titulo: `Apadrinhar ${a.nome}`, subtitulo: a.valor_mensal ? `${reais(a.valor_mensal)} por mês` : 'Deixe seus dados para combinarmos.', campo: 'animal_id', id: a.id });
+    $('#quero').onclick = () => abrirFormulario({ titulo: `Apadrinhar ${a.nome}`, subtitulo: 'Participação mensal e recorrente', campo: 'animal_id', id: a.id, minimo: a.valor_mensal });
   }).catch(() => (elPerfil.innerHTML = '<p class="vazio">Morador não encontrado. <a href="/apadrinhe.html">Ver todos</a></p>'));
 }
 
@@ -109,7 +159,7 @@ if (elKits) {
       </div>`).join('') : '<p class="vazio">Em breve os kits estarão disponíveis por aqui.</p>';
     elKits.querySelectorAll('button[data-id]').forEach((b) => {
       const k = kits.find((x) => x.id == b.dataset.id);
-      b.onclick = () => abrirFormulario({ titulo: k.nome, subtitulo: k.valor ? `Participação única de ${reais(k.valor)}` : '', campo: 'kit_id', id: k.id });
+      b.onclick = () => abrirFormulario({ titulo: k.nome, subtitulo: k.valor ? `Participação única de ${reais(k.valor)}` : '', campo: 'kit_id', id: k.id, temValor: Boolean(k.valor) });
     });
   }).catch(() => (elKits.innerHTML = '<p class="vazio">Não foi possível carregar agora.</p>'));
 }

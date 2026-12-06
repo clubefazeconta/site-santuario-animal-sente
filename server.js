@@ -4,6 +4,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 const multer = require('multer');
 const { Pool } = require('pg');
+const mp = require('./mercadopago');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -57,6 +58,11 @@ async function migrar() {
       status text not null default 'aguardando' check (status in ('aguardando','confirmado','cancelado')),
       criado_em timestamptz not null default now()
     );
+    alter table pedidos add column if not exists forma text;
+    alter table pedidos add column if not exists mp_id text;
+    alter table pedidos add column if not exists mp_status text;
+    alter table pedidos add column if not exists codigo text;
+    create unique index if not exists pedidos_codigo on pedidos (codigo);
   `);
 }
 
@@ -122,11 +128,11 @@ const txt = (v, max = 5000) => (v == null ? null : String(v).trim().slice(0, max
 app.get('/health', async (req, res) => {
   let banco = 'não configurado';
   if (pool) { try { await db('select 1'); banco = 'ok'; } catch { banco = 'erro'; } }
-  res.json({ status: 'ok', db: banco, uploadDir: UPLOAD_DIR, painel: USUARIO && SENHA ? 'configurado' : 'sem login definido' });
+  res.json({ status: 'ok', db: banco, uploadDir: UPLOAD_DIR, painel: USUARIO && SENHA ? 'configurado' : 'sem login definido', mercadoPago: mp.ativo() ? 'configurado' : 'sem token' });
 });
 
 app.get('/api/config', (req, res) => {
-  res.json({ pixChave: process.env.PIX_CHAVE || null, pixNome: process.env.PIX_NOME || null });
+  res.json({ pixChave: process.env.PIX_CHAVE || null, pixNome: process.env.PIX_NOME || null, mercadoPago: mp.ativo() });
 });
 
 app.get('/api/animais', async (req, res, next) => {
@@ -152,28 +158,135 @@ app.get('/api/kits', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+const baseUrl = (req) => (process.env.SITE_URL || `https://${req.headers['x-forwarded-host'] || req.headers.host}`).replace(/\/$/, '');
+const emailValido = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e || '');
+
+// Atualiza um pedido a partir do status do Mercado Pago; ao confirmar um apadrinhamento, o animal passa a "já tem padrinho"
+async function atualizarPedido(pedidoId, status, mpStatus) {
+  const { rows } = await db(`update pedidos set status=$1, mp_status=$2 where id=$3 and status <> $1 returning tipo, animal_id`, [status, mpStatus, pedidoId]);
+  if (!rows[0]) { await db(`update pedidos set mp_status=$1 where id=$2`, [mpStatus, pedidoId]); return; }
+  if (rows[0].tipo === 'apadrinhamento' && status === 'confirmado' && rows[0].animal_id) {
+    await db(`update animais set status='apadrinhado' where id=$1 and status='esperando'`, [rows[0].animal_id]);
+  }
+}
+async function sincronizarPedido(p) {
+  if (!mp.ativo() || !p.mp_id) return;
+  if (p.forma === 'assinatura') {
+    const a = await mp.buscarAssinatura(p.mp_id);
+    await atualizarPedido(p.id, mp.statusAssinatura(a.status), a.status);
+  } else if (p.forma === 'pix_auto') {
+    const pg = await mp.buscarPagamento(p.mp_id);
+    await atualizarPedido(p.id, mp.statusPagamento(pg.status), pg.status);
+  }
+}
+
 app.post('/api/pedidos', async (req, res, next) => {
+  let pedidoId = null;
   try {
     const b = req.body || {};
     const nome = txt(b.nome, 200);
     const email = txt(b.email, 200);
     const whatsapp = txt(b.whatsapp, 40);
     if (!nome || (!email && !whatsapp)) return res.status(400).json({ erro: 'Informe seu nome e um e-mail ou WhatsApp.' });
-    let tipo, animal_id = null, kit_id = null, item_nome, valor;
+    if (email && !emailValido(email)) return res.status(400).json({ erro: 'Confira o e-mail digitado.' });
+    const codigo = crypto.randomBytes(12).toString('hex');
+
+    // Apadrinhamento: sempre assinatura mensal no Mercado Pago
     if (b.animal_id) {
+      if (!mp.ativo()) return res.status(503).json({ erro: 'O apadrinhamento online ainda não está disponível. Tente mais tarde.' });
+      if (!email) return res.status(400).json({ erro: 'Para a assinatura mensal precisamos do seu e-mail.' });
       const { rows } = await db(`select id, nome, valor_mensal from animais where id = $1 and status <> 'oculto'`, [Number(b.animal_id)]);
-      if (!rows[0]) return res.status(404).json({ erro: 'Animal não encontrado' });
-      tipo = 'apadrinhamento'; animal_id = rows[0].id; item_nome = rows[0].nome; valor = rows[0].valor_mensal;
-    } else if (b.kit_id) {
+      const animal = rows[0];
+      if (!animal) return res.status(404).json({ erro: 'Animal não encontrado' });
+      const minimo = Number(animal.valor_mensal || 0);
+      const valor = Math.round(Number(b.valor || minimo) * 100) / 100;
+      if (!(valor > 0)) return res.status(400).json({ erro: 'Informe o valor mensal.' });
+      if (minimo && valor < minimo) return res.status(400).json({ erro: `O valor mínimo para ${animal.nome} é R$ ${minimo.toFixed(2).replace('.', ',')}.` });
+      const ins = await db(`insert into pedidos (tipo, animal_id, item_nome, valor, nome, email, whatsapp, forma, codigo)
+        values ('apadrinhamento',$1,$2,$3,$4,$5,$6,'assinatura',$7) returning id`, [animal.id, animal.nome, valor, nome, email, whatsapp, codigo]);
+      pedidoId = ins.rows[0].id;
+      const a = await mp.criarAssinatura({
+        valor, email, referencia: pedidoId,
+        motivo: `Apadrinhamento de ${animal.nome} - Santuário Animal Sente`,
+        retorno: `${baseUrl(req)}/obrigado.html?pedido=${codigo}`,
+      });
+      await db(`update pedidos set mp_id=$1, mp_status=$2 where id=$3`, [a.id, a.status, pedidoId]);
+      return res.json({ ok: true, tipo: 'assinatura', link: a.link, codigo });
+    }
+
+    // Kit ração: Pix com confirmação automática (Mercado Pago) ou Pix manual
+    if (b.kit_id) {
       const { rows } = await db(`select id, nome, valor from kits where id = $1 and visivel`, [Number(b.kit_id)]);
-      if (!rows[0]) return res.status(404).json({ erro: 'Kit não encontrado' });
-      tipo = 'kit'; kit_id = rows[0].id; item_nome = rows[0].nome; valor = rows[0].valor;
-    } else return res.status(400).json({ erro: 'Escolha um animal ou um kit.' });
-    const { rows } = await db(`insert into pedidos (tipo, animal_id, kit_id, item_nome, valor, nome, email, whatsapp)
-      values ($1,$2,$3,$4,$5,$6,$7,$8) returning id, valor`, [tipo, animal_id, kit_id, item_nome, valor, nome, email, whatsapp]);
-    res.json({ ok: true, id: rows[0].id, valor: rows[0].valor, pixChave: process.env.PIX_CHAVE || null, pixNome: process.env.PIX_NOME || null });
+      const kit = rows[0];
+      if (!kit) return res.status(404).json({ erro: 'Kit não encontrado' });
+      const automatico = b.forma !== 'pix_manual' && mp.ativo() && kit.valor;
+      if (automatico && !email) return res.status(400).json({ erro: 'Para gerar o Pix precisamos do seu e-mail.' });
+      const ins = await db(`insert into pedidos (tipo, kit_id, item_nome, valor, nome, email, whatsapp, forma, codigo)
+        values ('kit',$1,$2,$3,$4,$5,$6,$7,$8) returning id`, [kit.id, kit.nome, kit.valor, nome, email, whatsapp, automatico ? 'pix_auto' : 'pix_manual', codigo]);
+      pedidoId = ins.rows[0].id;
+      if (!automatico) {
+        return res.json({ ok: true, tipo: 'pix_manual', codigo, valor: kit.valor, pixChave: process.env.PIX_CHAVE || null, pixNome: process.env.PIX_NOME || null });
+      }
+      const pix = await mp.criarPix({
+        valor: kit.valor, email, nome, referencia: pedidoId,
+        descricao: `${kit.nome} - Santuário Animal Sente`,
+        notificacao: `${baseUrl(req)}/api/mp/webhook`,
+      });
+      await db(`update pedidos set mp_id=$1, mp_status=$2 where id=$3`, [pix.id, pix.status, pedidoId]);
+      return res.json({ ok: true, tipo: 'pix_auto', codigo, valor: kit.valor, copiaECola: pix.copiaECola, qrBase64: pix.qrBase64 });
+    }
+    return res.status(400).json({ erro: 'Escolha um animal ou um kit.' });
+  } catch (e) {
+    if (pedidoId && e.message && e.message.startsWith('Mercado Pago')) {
+      console.error(e.message, JSON.stringify(e.detalhes || {}));
+      await db(`delete from pedidos where id=$1`, [pedidoId]).catch(() => {});
+      return res.status(502).json({ erro: 'Não conseguimos falar com o Mercado Pago agora. Tente de novo em instantes.' });
+    }
+    next(e);
+  }
+});
+
+// Status do pedido (para a tela do Pix e a página de obrigado)
+app.get('/api/pedidos/:codigo/status', async (req, res, next) => {
+  try {
+    const { rows } = await db(`select * from pedidos where codigo=$1`, [String(req.params.codigo)]);
+    let p = rows[0];
+    if (!p) return res.status(404).json({ erro: 'Pedido não encontrado' });
+    if (p.status === 'aguardando') {
+      await sincronizarPedido(p).catch((e) => console.error('sync', e.message));
+      p = (await db(`select * from pedidos where id=$1`, [p.id])).rows[0];
+    }
+    res.json({ status: p.status, tipo: p.tipo, item: p.item_nome, valor: p.valor });
   } catch (e) { next(e); }
 });
+
+// Avisos do Mercado Pago: sempre consultamos a API antes de mudar qualquer status
+app.post('/api/mp/webhook', async (req, res) => {
+  res.sendStatus(200);
+  try {
+    const tipo = (req.body && (req.body.type || req.body.topic)) || req.query.type || req.query.topic;
+    const id = (req.body && req.body.data && req.body.data.id) || req.query['data.id'] || req.query.id;
+    if (!id || !mp.ativo()) return;
+    if (tipo === 'payment') {
+      const pg = await mp.buscarPagamento(id);
+      const ref = Number(pg.external_reference);
+      if (ref) await atualizarPedido(ref, mp.statusPagamento(pg.status), pg.status);
+    } else if (tipo === 'subscription_preapproval' || tipo === 'preapproval') {
+      const a = await mp.buscarAssinatura(id);
+      const ref = Number(a.external_reference);
+      if (ref) await atualizarPedido(ref, mp.statusAssinatura(a.status), a.status);
+    }
+  } catch (e) { console.error('webhook', e.message); }
+});
+
+// Rede de segurança: a cada 15 min confere pedidos do Mercado Pago ainda aguardando
+setInterval(async () => {
+  if (!pool || !mp.ativo()) return;
+  try {
+    const { rows } = await db(`select * from pedidos where status='aguardando' and mp_id is not null and criado_em > now() - interval '30 days'`);
+    for (const p of rows) await sincronizarPedido(p).catch((e) => console.error('sync', p.id, e.message));
+  } catch (e) { console.error('sync geral', e.message); }
+}, 15 * 60 * 1000);
 
 // ---------- Painel ----------
 app.get('/painel/login', (req, res) => res.sendFile(path.join(__dirname, 'painel', 'login.html')));

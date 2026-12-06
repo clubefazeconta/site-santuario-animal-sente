@@ -3,6 +3,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const reais = (v) => (v == null || v === '' ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
 const STATUS_ANIMAL = { esperando: 'Esperando padrinho', apadrinhado: 'Já tem padrinho', oculto: 'Oculto do site' };
+const FORMA = { assinatura: 'Assinatura mensal (Mercado Pago)', pix_auto: 'Pix automático (Mercado Pago)', pix_manual: 'Pix manual' };
 const STATUS_PEDIDO = { aguardando: 'Aguardando Pix', confirmado: 'Confirmado', cancelado: 'Cancelado' };
 
 async function api(url, opts = {}) {
@@ -159,12 +160,13 @@ async function carregarPedidos() {
   const el = $('#lista-pedidos');
   if (!lista.length) { el.innerHTML = '<p class="vazio">Nenhum pedido por aqui.</p>'; return; }
   el.innerHTML = `<div class="tabela"><table>
-    <thead><tr><th>Data</th><th>Tipo</th><th>Item</th><th>Valor</th><th>Pessoa</th><th>Contato</th><th>Status</th></tr></thead>
+    <thead><tr><th>Data</th><th>Tipo</th><th>Item</th><th>Valor</th><th>Pagamento</th><th>Pessoa</th><th>Contato</th><th>Status</th></tr></thead>
     <tbody>${lista.map((p) => `<tr>
       <td>${new Date(p.criado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</td>
       <td>${p.tipo === 'kit' ? 'Kit ração' : 'Apadrinhamento'}</td>
       <td>${esc(p.item_nome)}</td>
       <td>${reais(p.valor)}${p.tipo === 'apadrinhamento' ? '/mês' : ''}</td>
+      <td>${FORMA[p.forma] || 'Pix manual'}</td>
       <td>${esc(p.nome)}</td>
       <td>${esc(p.email || '')}${p.email && p.whatsapp ? '<br>' : ''}${esc(p.whatsapp || '')}</td>
       <td><select data-id="${p.id}">${Object.entries(STATUS_PEDIDO).map(([v, t]) => `<option value="${v}" ${v === p.status ? 'selected' : ''}>${t}</option>`).join('')}</select></td>

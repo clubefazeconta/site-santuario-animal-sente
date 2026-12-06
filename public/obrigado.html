@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Obrigado — Santuário Animal Sente</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Nunito+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/css/painel.css">
+</head>
+<body>
+<header class="topo"><div class="wrap">
+<a href="/"><img src="/img/logo-branco.png" alt="Animal Sente — Santuário Animal"></a>
+<nav><a href="/#santuario">O Santuário</a><a href="/apadrinhe.html">Apadrinhe</a><a href="/#participar">Visite</a><a href="/#participar">Ateliê</a></nav>
+</div></header>
+<section class="secao"><div class="wrap"><div class="titulo-secao" style="margin-bottom:0">
+<p class="sobretitulo">APADRINHAMENTO</p>
+<h2 id="ob-titulo">Confirmando sua assinatura…</h2>
+<p id="ob-texto">Estamos conferindo com o Mercado Pago. Isso leva só alguns segundos.</p>
+<a class="btn btn-verde" href="/apadrinhe.html" style="margin-top:12px">Voltar para os moradores</a>
+</div></div></section>
+<script>
+(function () {
+  const codigo = new URLSearchParams(location.search).get('pedido');
+  const t = document.getElementById('ob-titulo'), p = document.getElementById('ob-texto');
+  if (!codigo) { t.textContent = 'Obrigado!'; p.textContent = ''; return; }
+  let tentativas = 0;
+  async function checar() {
+    tentativas++;
+    try {
+      const r = await fetch('/api/pedidos/' + encodeURIComponent(codigo) + '/status');
+      const s = await r.json();
+      if (s.status === 'confirmado') {
+        t.textContent = 'Obrigado por apadrinhar ' + (s.item || '') + '!';
+        p.textContent = 'Sua assinatura mensal está ativa. Em breve enviamos seu certificado de apadrinhamento.';
+        return;
+      }
+      if (s.status === 'cancelado') {
+        t.textContent = 'A assinatura não foi concluída';
+        p.textContent = 'Nenhuma cobrança foi feita. Você pode tentar de novo pela página do morador.';
+        return;
+      }
+    } catch (e) {}
+    if (tentativas < 12) setTimeout(checar, 5000);
+    else { t.textContent = 'Recebemos seu pedido!'; p.textContent = 'O Mercado Pago ainda está processando. Assim que confirmar, a gente entra em contato.'; }
+  }
+  checar();
+})();
+</script>
+<footer class="rodape"><div class="wrap">
+<div><strong>Santuário Animal Sente</strong><span>Associação Vegana de Conscientização e Libertação Animal</span><span>Cotia-SP</span></div>
+<div><a href="https://instagram.com/santuarioanimalsente">Instagram @santuarioanimalsente</a><a href="#">WhatsApp [NÚMERO]</a><a href="#">Instagram do ateliê [@]</a></div>
+</div></footer>
+<script src="/js/site.js"></script>
+</body>
+</html>
